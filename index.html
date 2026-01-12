@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NEON FLOW</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #050505;
+            --primary: #00f3ff;
+            --danger: #ff0055;
+            --text: #ffffff;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-color);
+            overflow: hidden;
+            font-family: 'Space Grotesk', sans-serif;
+            color: var(--text);
+            cursor: none; /* Hide default cursor during gameplay */
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* UI Overlay */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 2rem;
+            z-index: 10;
+        }
+
+        .hud-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .score-container {
+            text-align: left;
+        }
+
+        .score-label {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            opacity: 0.6;
+        }
+
+        #score-display {
+            font-size: 3rem;
+            font-weight: 700;
+            text-shadow: 0 0 20px rgba(0, 243, 255, 0.5);
+        }
+
+        #multiplier-display {
+            font-size: 1.5rem;
+            color: var(--primary);
+            font-weight: 500;
+        }
+
+        #highscore-display {
+            text-align: right;
+            font-size: 1rem;
+            opacity: 0.7;
+        }
+
+        /* Menu Screens */
+        .menu-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(5, 5, 5, 0.85);
+            backdrop-filter: blur(5px);
+            z-index: 20;
+            pointer-events: auto;
+            transition: opacity 0.3s ease;
+            cursor: default;
+        }
+
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        h1 {
+            font-size: 5rem;
+            font-weight: 300;
+            letter-spacing: -2px;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(45deg, #fff, var(--primary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 30px rgba(0, 243, 255, 0.3);
+        }
+
+        h2 {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            color: var(--danger);
+        }
+
+        p {
+            font-size: 1.2rem;
+            opacity: 0.8;
+            margin-bottom: 3rem;
+            max-width: 400px;
+            text-align: center;
+            line-height: 1.5;
+        }
+
+        button {
+            background: transparent;
+            border: 2px solid var(--text);
+            color: var(--text);
+            padding: 1rem 3rem;
+            font-size: 1.2rem;
+            font-family: 'Space Grotesk', sans-serif;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        button:hover {
+            background: var(--text);
+            color: var(--bg-color);
+            box-shadow: 0 0 30px rgba(255, 255, 255, 0.4);
+            transform: scale(1.05);
+        }
+
+        .tutorial {
+            display: flex;
+            gap: 2rem;
+            margin-bottom: 3rem;
+        }
+        
+        .tut-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .dot {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            box-shadow: 0 0 10px currentColor;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Game Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- UI Overlay -->
+    <div id="ui-layer">
+        <div class="hud-top">
+            <div class="score-container">
+                <div class="score-label">Score</div>
+                <div id="score-display">0</div>
+                <div id="multiplier-display">x1.0</div>
+            </div>
+            <div id="highscore-display">BEST: 0</div>
+        </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="menu-screen">
+        <h1>NEON FLOW</h1>
+        <div class="tutorial">
+            <div class="tut-item">
+                <div class="dot" style="background: #00f3ff; color: #00f3ff;"></div>
+                <span>COLLECT</span>
+            </div>
+            <div class="tut-item">
+                <div class="dot" style="background: #ff0055; color: #ff0055;"></div>
+                <span>AVOID</span>
+            </div>
+        </div>
+        <p>Mouse to move. Click to Pulse.<br>Keep the flow alive.</p>
+        <button id="start-btn">IGNITE</button>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="game-over-screen" class="menu-screen hidden">
+        <h2>SYSTEM FAILURE</h2>
+        <p id="final-score-text">Score: 0</p>
+        <button id="restart-btn">REBOOT</button>
+    </div>
+
+    <script>
+        /**
+         * NEON FLOW - Minimalist Addictive Arcade
+         */
+
+        // --- Audio System (Web Audio API) ---
+        const AudioSys = {
+            ctx: null,
+            init: function() {
+                window.AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+            },
+            playTone: function(freq, type, duration, vol = 0.1) {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+                
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            },
+            playCollect: function(multiplier) {
+                // Pitch rises with multiplier
+                const baseFreq = 400;
+                const note = baseFreq + (multiplier * 50);
+                // Pentatonic scale-ish mapping for pleasant sounds
+                this.playTone(note, 'sine', 0.1, 0.1);
+                this.playTone(note * 1.5, 'sine', 0.15, 0.05); // Harmonic
+            },
+            playDeath: function() {
+                this.playTone(100, 'sawtooth', 0.5, 0.2);
+                this.playTone(80, 'square', 0.8, 0.2);
+            },
+            playPulse: function() {
+                this.playTone(200, 'sine', 0.3, 0.2);
+                // Frequency sweep for bass drop effect
+                if(this.ctx) {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.frequency.setValueAtTime(300, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(50, this.ctx.currentTime + 0.3);
+                    gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.3);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.3);
+                }
+            }
+        };
+
+        // --- Game Setup ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // State
+        let gameState = 'MENU'; // MENU, PLAYING, GAMEOVER
+        let score = 0;
+        let highscore = localStorage.getItem('neon_highscore') || 0;
+        let multiplier = 1;
+        let lastTime = 0;
+        let difficulty = 1;
+        let pulseCooldown = 0;
+        
+        // Mouse/Pointer
+        const mouse = { x: window.innerWidth / 2, y: window.innerHeight / 2, active: false };
+        
+        // Entities
+        let player = { x: 0, y: 0, r: 10, tail: [] };
+        let particles = [];
+        let enemies = [];
+        let collectibles = [];
+        let floatingTexts = [];
+        let shake = 0;
+
+        // Configuration
+        const COLORS = {
+            bg: '#050505',
+            player: '#ffffff',
+            collect: '#00f3ff',
+            enemy: '#ff0055',
+            pulse: '#ffee00'
+        };
+
+        // Resize Handling
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            if (gameState === 'MENU') {
+                mouse.x = canvas.width/2;
+                mouse.y = canvas.height/2;
+                player.x = canvas.width/2;
+                player.y = canvas.height/2;
+            }
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Input Handling
+        window.addEventListener('mousemove', e => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+            mouse.active = true;
+        });
+        
+        window.addEventListener('touchmove', e => {
+            e.preventDefault();
+            mouse.x = e.touches[0].clientX;
+            mouse.y = e.touches[0].clientY;
+            mouse.active = true;
+        }, { passive: false });
+
+        window.addEventListener('mousedown', activatePulse);
+        window.addEventListener('touchstart', activatePulse);
+
+        function activatePulse() {
+            if (gameState !== 'PLAYING' || pulseCooldown > 0) return;
+            
+            pulseCooldown = 100; // Frames
+            AudioSys.playPulse();
+            
+            // Push enemies away and destroy nearby ones
+            enemies.forEach(e => {
+                const dx = e.x - player.x;
+                const dy = e.y - player.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                
+                if (dist < 250) {
+                    // Push vector
+                    const force = (250 - dist) / 20;
+                    e.vx += (dx / dist) * force * 5;
+                    e.vy += (dy / dist) * force * 5;
+                    
+                    if (dist < 100) {
+                        e.dead = true; // Destroy close enemies
+                        createExplosion(e.x, e.y, COLORS.enemy, 10);
+                        score += 50 * multiplier;
+                    }
+                }
+            });
+
+            // Pulse visual
+            particles.push({
+                x: player.x,
+                y: player.y,
+                vx: 0,
+                vy: 0,
+                life: 1,
+                color: COLORS.player,
+                size: 5,
+                type: 'pulse_ring'
+            });
+            
+            shake = 5;
+        }
+
+        // --- Core Functions ---
+
+        function initGame() {
+            score = 0;
+            multiplier = 1;
+            difficulty = 1;
+            enemies = [];
+            collectibles = [];
+            particles = [];
+            floatingTexts = [];
+            player.x = canvas.width / 2;
+            player.y = canvas.height / 2;
+            player.tail = [];
+            pulseCooldown = 0;
+            
+            // Pre-spawn some collectibles
+            for(let i=0; i<5; i++) spawnCollectible();
+            
+            updateUI();
+        }
+
+        function spawnCollectible() {
+            const margin = 50;
+            collectibles.push({
+                x: margin + Math.random() * (canvas.width - margin*2),
+                y: margin + Math.random() * (canvas.height - margin*2),
+                r: 6,
+                pulse: 0
+            });
+        }
+
+        function spawnEnemy() {
+            // Spawn from edges
+            let ex, ey;
+            if (Math.random() < 0.5) {
+                ex = Math.random() < 0.5 ? -20 : canvas.width + 20;
+                ey = Math.random() * canvas.height;
+            } else {
+                ex = Math.random() * canvas.width;
+                ey = Math.random() < 0.5 ? -20 : canvas.height + 20;
+            }
+
+            enemies.push({
+                x: ex,
+                y: ey,
+                vx: (Math.random() - 0.5) * 2,
+                vy: (Math.random() - 0.5) * 2,
+                r: 10 + Math.random() * 10,
+                speed: (1 + Math.random() * 2) * (1 + difficulty * 0.1),
+                type: Math.random() > 0.8 ? 'chaser' : 'drifter'
+            });
+        }
+
+        function createExplosion(x, y, color, count = 15) {
+            for(let i=0; i<count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 5 + 2;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 1.0,
+                    decay: 0.02 + Math.random() * 0.03,
+                    color: color,
+                    size: Math.random() * 4 + 1
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text) {
+            floatingTexts.push({
+                x: x,
+                y: y,
+                text: text,
+                life: 1.0,
+                vy: -2
+            });
+        }
+
+        // --- Update Loop ---
+
+        function update() {
+            if (gameState !== 'PLAYING') return;
+
+            // Difficulty ramping
+            difficulty += 0.001;
+            
+            // Screen Shake Decay
+            if (shake > 0) shake *= 0.9;
+            if (shake < 0.5) shake = 0;
+
+            // Player Movement (Lerp for smooth feel)
+            // Weight determines lag. 0.15 is snappy but smooth.
+            player.x += (mouse.x - player.x) * 0.15;
+            player.y += (mouse.y - player.y) * 0.15;
+            
+            // Bounds
+            player.x = Math.max(10, Math.min(canvas.width - 10, player.x));
+            player.y = Math.max(10, Math.min(canvas.height - 10, player.y));
+
+            // Tail Logic
+            player.tail.push({x: player.x, y: player.y});
+            if (player.tail.length > 10) player.tail.shift();
+
+            // Cooldowns
+            if (pulseCooldown > 0) pulseCooldown--;
+
+            // --- Collectibles ---
+            collectibles.forEach((c, index) => {
+                // Pulse animation
+                c.pulse += 0.1;
+                
+                // Collision
+                const dx = player.x - c.x;
+                const dy = player.y - c.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                
+                // Magnet effect
+                if (dist < 100) {
+                    c.x += dx * 0.1;
+                    c.y += dy * 0.1;
+                }
+
+                if (dist < player.r + c.r + 5) {
+                    // Collected!
+                    createExplosion(c.x, c.y, COLORS.collect);
+                    AudioSys.playCollect(Math.min(multiplier, 10)); // Cap pitch change
+                    
+                    // Logic
+                    score += 100 * multiplier;
+                    multiplier++;
+                    shake = 2;
+                    addFloatingText(c.x, c.y, `+${100*multiplier}`);
+                    
+                    collectibles.splice(index, 1);
+                    spawnCollectible();
+                    // Chance for extra spawn
+                    if (Math.random() > 0.7) spawnCollectible();
+                }
+            });
+            
+            // Ensure minimum collectibles
+            if (collectibles.length < 3) spawnCollectible();
+
+            // --- Enemies ---
+            // Spawn rate based on difficulty
+            if (Math.random() < 0.02 + (difficulty * 0.005)) {
+                spawnEnemy();
+            }
+
+            enemies.forEach((e, index) => {
+                // Movement
+                if (e.type === 'chaser') {
+                    const angle = Math.atan2(player.y - e.y, player.x - e.x);
+                    e.vx += Math.cos(angle) * 0.2;
+                    e.vy += Math.sin(angle) * 0.2;
+                    // Cap speed
+                    const vel = Math.sqrt(e.vx*e.vx + e.vy*e.vy);
+                    if (vel > e.speed) {
+                        e.vx = (e.vx/vel) * e.speed;
+                        e.vy = (e.vy/vel) * e.speed;
+                    }
+                } else {
+                    // Drifter just floats
+                    e.x += e.vx;
+                    e.y += e.vy;
+                }
+                
+                if (e.type === 'chaser') {
+                     e.x += e.vx;
+                     e.y += e.vy;
+                }
+
+                // Cleanup offscreen
+                if (e.x < -50 || e.x > canvas.width + 50 || e.y < -50 || e.y > canvas.height + 50) {
+                    if (e.type !== 'chaser') enemies.splice(index, 1);
+                }
+
+                if (e.dead) {
+                     enemies.splice(index, 1);
+                     return;
+                }
+
+                // Collision with Player
+                const dx = player.x - e.x;
+                const dy = player.y - e.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+
+                if (dist < player.r + e.r - 2) {
+                    gameOver();
+                }
+            });
+
+            // --- Particles ---
+            particles.forEach((p, index) => {
+                if (p.type === 'pulse_ring') {
+                    p.size += 15;
+                    p.life -= 0.05;
+                } else {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.life -= p.decay;
+                    p.vx *= 0.95; // Friction
+                    p.vy *= 0.95;
+                }
+                
+                if (p.life <= 0) particles.splice(index, 1);
+            });
+
+            // --- Floating Text ---
+            floatingTexts.forEach((t, index) => {
+                t.y += t.vy;
+                t.life -= 0.02;
+                if (t.life <= 0) floatingTexts.splice(index, 1);
+            });
+
+            // Multiplier Decay (Keep moving to keep multiplier!)
+            // Actually, let's make it so missing collectibles decays it
+            // Simple decay over time to force aggression
+            if (frameCount % 120 === 0 && multiplier > 1) {
+                multiplier--;
+            }
+
+            updateUI();
+        }
+
+        // --- Render Loop ---
+
+        let frameCount = 0;
+        function draw() {
+            requestAnimationFrame(draw);
+            frameCount++;
+
+            // Update Logic
+            update();
+
+            // Clear with trail effect
+            ctx.fillStyle = 'rgba(5, 5, 5, 0.4)'; // Leaves trails
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Screen Shake translate
+            ctx.save();
+            if (shake > 0) {
+                const rx = (Math.random() - 0.5) * shake;
+                const ry = (Math.random() - 0.5) * shake;
+                ctx.translate(rx, ry);
+            }
+
+            // Set Glow Mode
+            ctx.globalCompositeOperation = 'lighter';
+
+            // Draw Particles
+            particles.forEach(p => {
+                ctx.beginPath();
+                if (p.type === 'pulse_ring') {
+                    ctx.strokeStyle = p.color;
+                    ctx.lineWidth = 2;
+                    ctx.globalAlpha = p.life;
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.stroke();
+                } else {
+                    ctx.fillStyle = p.color;
+                    ctx.globalAlpha = p.life;
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+
+            // Draw Player Tail
+            if (player.tail.length > 0) {
+                ctx.beginPath();
+                ctx.strokeStyle = COLORS.player;
+                ctx.lineWidth = 2;
+                ctx.moveTo(player.tail[0].x, player.tail[0].y);
+                for (let i = 1; i < player.tail.length; i++) {
+                    ctx.lineTo(player.tail[i].x, player.tail[i].y);
+                }
+                ctx.lineTo(player.x, player.y);
+                ctx.globalAlpha = 0.3;
+                ctx.stroke();
+            }
+
+            // Draw Player
+            ctx.globalAlpha = 1;
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = COLORS.player;
+            ctx.fillStyle = COLORS.player;
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Pulse Cooldown Indicator (Ring around player)
+            if (pulseCooldown > 0) {
+                ctx.beginPath();
+                ctx.strokeStyle = '#333';
+                ctx.lineWidth = 2;
+                ctx.arc(player.x, player.y, player.r + 5, 0, Math.PI * 2);
+                ctx.stroke();
+            } else {
+                ctx.beginPath();
+                ctx.strokeStyle = COLORS.player;
+                ctx.lineWidth = 1;
+                ctx.arc(player.x, player.y, player.r + 8 + Math.sin(frameCount * 0.2)*2, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // Draw Collectibles
+            collectibles.forEach(c => {
+                ctx.shadowColor = COLORS.collect;
+                ctx.fillStyle = COLORS.collect;
+                ctx.beginPath();
+                const pulseSize = c.r + Math.sin(c.pulse) * 1;
+                ctx.arc(c.x, c.y, pulseSize, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Draw Enemies
+            enemies.forEach(e => {
+                ctx.shadowColor = COLORS.enemy;
+                ctx.strokeStyle = COLORS.enemy;
+                ctx.lineWidth = 2;
+                ctx.fillStyle = 'rgba(255, 0, 85, 0.1)';
+                
+                ctx.beginPath();
+                // Draw different shapes based on type
+                if (e.type === 'chaser') {
+                    // Triangle pointing at player
+                    const angle = Math.atan2(player.y - e.y, player.x - e.x);
+                    ctx.save();
+                    ctx.translate(e.x, e.y);
+                    ctx.rotate(angle);
+                    ctx.moveTo(e.r, 0);
+                    ctx.lineTo(-e.r, -e.r/2);
+                    ctx.lineTo(-e.r, e.r/2);
+                    ctx.closePath();
+                    ctx.stroke();
+                    ctx.fill();
+                    ctx.restore();
+                } else {
+                    // Square spinning
+                    ctx.save();
+                    ctx.translate(e.x, e.y);
+                    ctx.rotate(frameCount * 0.05);
+                    ctx.rect(-e.r, -e.r, e.r*2, e.r*2);
+                    ctx.stroke();
+                    ctx.fill();
+                    ctx.restore();
+                }
+            });
+
+            // Draw Floating Text
+            ctx.globalCompositeOperation = 'source-over'; // Reset for text
+            ctx.textAlign = "center";
+            ctx.font = "bold 20px 'Space Grotesk'";
+            floatingTexts.forEach(t => {
+                ctx.fillStyle = `rgba(255, 255, 255, ${t.life})`;
+                ctx.fillText(t.text, t.x, t.y);
+            });
+
+            ctx.restore(); // Restore shake transform
+        }
+
+        // --- UI & State Management ---
+
+        function updateUI() {
+            document.getElementById('score-display').textContent = score.toLocaleString();
+            document.getElementById('multiplier-display').textContent = 'x' + multiplier;
+            document.getElementById('highscore-display').textContent = 'BEST: ' + highscore.toLocaleString();
+        }
+
+        function gameOver() {
+            gameState = 'GAMEOVER';
+            AudioSys.playDeath();
+            createExplosion(player.x, player.y, COLORS.player, 50);
+            shake = 20;
+            
+            // Save Highscore
+            if (score > highscore) {
+                highscore = score;
+                localStorage.setItem('neon_highscore', highscore);
+            }
+            
+            document.getElementById('final-score-text').textContent = `Final Score: ${score.toLocaleString()}`;
+            document.getElementById('ui-layer').classList.add('hidden');
+            
+            // Short delay before showing game over screen for impact
+            setTimeout(() => {
+                document.getElementById('game-over-screen').classList.remove('hidden');
+                document.body.style.cursor = 'default';
+            }, 500);
+        }
+
+        function startGame() {
+            AudioSys.init(); // Initialize audio context on user gesture
+            initGame();
+            gameState = 'PLAYING';
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-over-screen').classList.add('hidden');
+            document.getElementById('ui-layer').classList.remove('hidden');
+            document.body.style.cursor = 'none';
+        }
+
+        // Event Listeners
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('restart-btn').addEventListener('click', startGame);
+
+        // Initial Draw
+        document.getElementById('highscore-display').textContent = 'BEST: ' + highscore.toLocaleString();
+        draw();
+
+    </script>
+</body>
+</html>
